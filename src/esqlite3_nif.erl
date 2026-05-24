@@ -28,6 +28,8 @@
     set_update_hook/2,
 
     get_autocommit/1,
+    enable_load_extension/2,
+    auto_extension/1,
     last_insert_rowid/1,
     changes/1,
     exec/2,
@@ -290,6 +292,23 @@ changes(_Connection) ->
 get_autocommit(_Connection) ->
     erlang:nif_error(nif_library_not_loaded).
 
+%% @doc Enable or disable loading SQLite extensions for a connection.
+%%
+-spec enable_load_extension(Connection, Enabled) -> Result
+    when Connection :: esqlite3_ref(),
+         Enabled :: boolean(),
+         Result :: ok | error().
+enable_load_extension(_Connection, _Enabled) ->
+    erlang:nif_error(nif_library_not_loaded).
+
+%% @doc Register a statically linked SQLite extension.
+%%
+-spec auto_extension(Extension) -> Result
+    when Extension :: sqlite_vec,
+         Result :: ok | error().
+auto_extension(_Extension) ->
+    erlang:nif_error(nif_library_not_loaded).
+
 %% @doc Get memory statistics 
 %%
 -spec memory_stats(HighwaterResetFlag) -> Stats when 
@@ -316,4 +335,3 @@ memory_stats(_Flag) ->
       Stats :: #{ used := non_neg_integer(), highwater := non_neg_integer() }.
 status(_Op, _Flag) ->
     erlang:nif_error(nif_library_not_loaded).
-

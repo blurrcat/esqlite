@@ -28,6 +28,8 @@
     set_update_hook/2,
 
     get_autocommit/1,
+    enable_load_extension/2,
+    auto_extension/1,
     last_insert_rowid/1,
     changes/1,
 
@@ -252,6 +254,28 @@ changes(#esqlite3{db=Connection}) ->
          AutocommitResult ::  true | false.
 get_autocommit(#esqlite3{db=Connection}) ->
     esqlite3_nif:get_autocommit(Connection).
+
+%% @doc Enable or disable loading SQLite extensions for a connection.
+%%
+%% Extension loading is disabled by SQLite by default. Enable it before calling
+%% `load_extension(...)`, then disable it again when no longer needed.
+-spec enable_load_extension(Connection, Enabled) -> Result
+    when Connection :: esqlite3(),
+         Enabled :: boolean(),
+         Result :: ok | error().
+enable_load_extension(#esqlite3{db=Connection}, Enabled) ->
+    esqlite3_nif:enable_load_extension(Connection, Enabled).
+
+%% @doc Register a statically linked SQLite extension to be loaded into new
+%% connections automatically.
+%%
+%% Currently supports `sqlite_vec` when esqlite is compiled with
+%% `ESQLITE_SQLITE_VEC_SOURCE`.
+-spec auto_extension(Extension) -> Result
+    when Extension :: sqlite_vec,
+         Result :: ok | error().
+auto_extension(Extension) ->
+    esqlite3_nif:auto_extension(Extension).
 
 %% @doc Compile a SQL statement. Returns a cached compiled statement which can be used in
 %% queries.
@@ -549,5 +573,4 @@ props_to_prepare_flag(Props) ->
         true -> Flag bor ?SQLITE_PREPARE_PERSISTENT;
         false -> Flag
     end.
-
 

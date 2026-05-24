@@ -24,6 +24,10 @@
 
 #include <sqlite3.h>
 
+#ifdef ESQLITE_ENABLE_SQLITE_VEC
+extern int sqlite3_vec_init(sqlite3 *db, char **pzErrMsg, const sqlite3_api_routines *pApi);
+#endif
+
 #define MAX_ATOM_LENGTH 255         /* from atom.h, not exposed in erlang include */
 #define MAX_PATHNAME 512            /* unfortunately not in sqlite.h. */
 
@@ -1074,6 +1078,62 @@ esqlite_get_autocommit(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[])
 }
 
 static ERL_NIF_TERM
+esqlite_enable_load_extension(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[])
+{
+    esqlite3 *conn;
+    int enabled;
+
+    if(argc != 2)
+        return enif_make_badarg(env);
+
+    if(!enif_get_resource(env, argv[0], esqlite3_type, (void **) &conn))
+        return enif_make_badarg(env);
+
+    if(enif_is_identical(argv[1], make_atom(env, "true"))) {
+        enabled = 1;
+    } else if(enif_is_identical(argv[1], make_atom(env, "false"))) {
+        enabled = 0;
+    } else {
+        return enif_make_badarg(env);
+    }
+
+    esqlite3 *db = (esqlite3 *) conn;
+
+    if(db->db == NULL) {
+        return enif_raise_exception(env, make_atom(env, "closed"));
+    }
+
+    int rc = sqlite3_enable_load_extension(db->db, enabled);
+    if(rc != SQLITE_OK) {
+        return make_sqlite3_error_tuple(env, rc);
+    }
+
+    return make_atom(env, "ok");
+}
+
+static ERL_NIF_TERM
+esqlite_auto_extension(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[])
+{
+    if(argc != 1)
+        return enif_make_badarg(env);
+
+    if(!enif_is_identical(argv[0], make_atom(env, "sqlite_vec"))) {
+        return make_error_tuple(env, "unsupported_extension");
+    }
+
+#ifdef ESQLITE_ENABLE_SQLITE_VEC
+    int rc = sqlite3_auto_extension((void (*)(void)) sqlite3_vec_init);
+    if(rc != SQLITE_OK) {
+        return make_sqlite3_error_tuple(env, rc);
+    }
+
+    return make_atom(env, "ok");
+#else
+    return make_error_tuple(env, "extension_not_compiled");
+#endif
+}
+
+static ERL_NIF_TERM
 esqlite_last_insert_rowid(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[])
 {
     esqlite3 *conn;
@@ -1242,6 +1302,8 @@ static ErlNifFunc nif_funcs[] = {
     {"interrupt", 1, esqlite_interrupt, ERL_NIF_DIRTY_JOB_IO_BOUND},
     {"last_insert_rowid", 1, esqlite_last_insert_rowid},
     {"get_autocommit", 1, esqlite_get_autocommit},
+    {"enable_load_extension", 2, esqlite_enable_load_extension},
+    {"auto_extension", 1, esqlite_auto_extension},
     {"changes", 1, esqlite_changes},
 
     {"backup_init", 4, esqlite_backup_init, ERL_NIF_DIRTY_JOB_IO_BOUND},
