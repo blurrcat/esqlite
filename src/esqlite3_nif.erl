@@ -304,7 +304,7 @@ enable_load_extension(_Connection, _Enabled) ->
 %% @doc Register a statically linked SQLite extension.
 %%
 -spec auto_extension(Extension) -> Result
-    when Extension :: sqlite_vec,
+    when Extension :: atom() | binary() | string(),
          Result :: ok | error().
 auto_extension(_Extension) ->
     erlang:nif_error(nif_library_not_loaded).

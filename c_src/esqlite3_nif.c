@@ -23,10 +23,7 @@
 #include <stdio.h>
 
 #include <sqlite3.h>
-
-#ifdef ESQLITE_ENABLE_SQLITE_VEC
-extern int sqlite3_vec_init(sqlite3 *db, char **pzErrMsg, const sqlite3_api_routines *pApi);
-#endif
+#include <dlfcn.h>
 
 #define MAX_ATOM_LENGTH 255         /* from atom.h, not exposed in erlang include */
 #define MAX_PATHNAME 512            /* unfortunately not in sqlite.h. */
@@ -1114,23 +1111,27 @@ esqlite_enable_load_extension(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[
 static ERL_NIF_TERM
 esqlite_auto_extension(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[])
 {
+    char entrypoint[MAX_ATOM_LENGTH + 1];
+
     if(argc != 1)
         return enif_make_badarg(env);
 
-    if(!enif_is_identical(argv[0], make_atom(env, "sqlite_vec"))) {
-        return make_error_tuple(env, "unsupported_extension");
+    if(!enif_get_atom(env, argv[0], entrypoint, sizeof(entrypoint), ERL_NIF_LATIN1)
+        && !enif_get_string(env, argv[0], entrypoint, sizeof(entrypoint), ERL_NIF_LATIN1)) {
+        return enif_make_badarg(env);
     }
 
-#ifdef ESQLITE_ENABLE_SQLITE_VEC
-    int rc = sqlite3_auto_extension((void (*)(void)) sqlite3_vec_init);
+    void (*xEntryPoint)(void) = (void (*)(void)) dlsym(RTLD_DEFAULT, entrypoint);
+    if(xEntryPoint == NULL) {
+        return make_error_tuple(env, "extension_entrypoint_not_found");
+    }
+
+    int rc = sqlite3_auto_extension(xEntryPoint);
     if(rc != SQLITE_OK) {
         return make_sqlite3_error_tuple(env, rc);
     }
 
     return make_atom(env, "ok");
-#else
-    return make_error_tuple(env, "extension_not_compiled");
-#endif
 }
 
 static ERL_NIF_TERM

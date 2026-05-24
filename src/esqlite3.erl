@@ -269,10 +269,10 @@ enable_load_extension(#esqlite3{db=Connection}, Enabled) ->
 %% @doc Register a statically linked SQLite extension to be loaded into new
 %% connections automatically.
 %%
-%% Currently supports `sqlite_vec` when esqlite is compiled with
-%% `ESQLITE_SQLITE_VEC_SOURCE`.
+%% The entrypoint must name a symbol that is available in the running VM, such
+%% as a symbol provided by the SQLite library esqlite was linked against.
 -spec auto_extension(Extension) -> Result
-    when Extension :: sqlite_vec,
+    when Extension :: atom() | binary() | string(),
          Result :: ok | error().
 auto_extension(Extension) ->
     esqlite3_nif:auto_extension(Extension).
@@ -573,4 +573,3 @@ props_to_prepare_flag(Props) ->
         true -> Flag bor ?SQLITE_PREPARE_PERSISTENT;
         false -> Flag
     end.
-
