@@ -1112,13 +1112,20 @@ static ERL_NIF_TERM
 esqlite_auto_extension(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[])
 {
     char entrypoint[MAX_ATOM_LENGTH + 1];
+    ErlNifBinary entrypoint_bin;
 
     if(argc != 1)
         return enif_make_badarg(env);
 
-    if(!enif_get_atom(env, argv[0], entrypoint, sizeof(entrypoint), ERL_NIF_LATIN1)
+    if(enif_inspect_binary(env, argv[0], &entrypoint_bin)) {
+        if(entrypoint_bin.size > MAX_ATOM_LENGTH) {
+            return enif_make_badarg(env);
+        }
+        memcpy(entrypoint, entrypoint_bin.data, entrypoint_bin.size);
+        entrypoint[entrypoint_bin.size] = '\0';
+    } else if(!enif_get_atom(env, argv[0], entrypoint, sizeof(entrypoint), ERL_NIF_LATIN1)
         && !enif_get_string(env, argv[0], entrypoint, sizeof(entrypoint), ERL_NIF_LATIN1)) {
-        return enif_make_badarg(env);
+            return enif_make_badarg(env);
     }
 
     void (*xEntryPoint)(void) = (void (*)(void)) dlsym(RTLD_DEFAULT, entrypoint);
